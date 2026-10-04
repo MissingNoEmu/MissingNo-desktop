@@ -21,12 +21,18 @@ CMAKE_FLAGS := \
     -G $(CMAKE_GEN) \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
-.PHONY: all run release clean
+.PHONY: all ppu run release clean
 
 all:
 	cmake -S . -B $(BUILD_DIR) $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Debug
 	cmake --build $(BUILD_DIR)
+
+ppu:
+	cmake -S . -B $(BUILD_DIR) $(CMAKE_FLAGS) \
+		-DCMAKE_BUILD_TYPE=Debug
+	cmake --build $(BUILD_DIR) --target MissingNo-ppu-sdl-test
+	$(BUILD_DIR)/MissingNo-ppu-sdl-test$(EXEEXT)
 
 run: all
 	$(BUILD_DIR)/MissingNo-desktop$(EXEEXT) "$(ROM)"

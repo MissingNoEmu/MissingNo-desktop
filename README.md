@@ -39,6 +39,8 @@ git commit -m "Update MissingNo-core"
 ```
 make                 # normal build
 
+make ppu             # Build and run the ppu test
+
 make run ROM="path"  # Build and run with a ROM file
 
 make release         # clean + optimised build
