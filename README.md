@@ -65,6 +65,19 @@ cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TY
 cmake --build build
 ```
 
+## Controls
+
+| Action       | Key           |
+| ------------ | ------------- |
+| D-pad        | Arrow keys    |
+| A            | Z             |
+| B            | X             |
+| Start        | Enter         |
+| Select       | Right Shift   |
+| Quit         | Escape        |
+
+The emulator opens in a resizable window at 4x scale. The 160x144 Game Boy framebuffer is scaled by an integer factor with nearest-neighbor filtering.
+
 ## License
 
 This project is licensed under the MIT license. See LICENSE file for more details.
