@@ -3,6 +3,7 @@
 mod core;
 mod player;
 mod saves;
+mod shim;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

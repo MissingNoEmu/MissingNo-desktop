@@ -2,10 +2,10 @@
 
 use std::alloc::{alloc_zeroed, dealloc, handle_alloc_error, Layout};
 
-pub const WIDTH: usize = 160;
-pub const HEIGHT: usize = 144;
-/// Four 2-bit pixels per byte.
-pub const PICTURE_BYTES: usize = WIDTH * HEIGHT / 4;
+use crate::shim::{self, Inputs, RawCore};
+
+pub const PICTURE_BYTES: usize = shim::PICTURE_BYTES;
+
 /// 154 scanlines of 456 cycles.
 const CYCLES_PER_FRAME: i32 = 154 * 456;
 
@@ -13,43 +13,10 @@ const HEADER_END: usize = 0x150;
 /// 512 bank numbers of 16 KB each, the most an MBC5 cartridge can select.
 const BANKED_SPAN: usize = 512 * 0x4000;
 
-#[repr(C)]
-struct RawInputs {
-    left: bool,
-    right: bool,
-    up: bool,
-    down: bool,
-    a: bool,
-    b: bool,
-    select: bool,
-    start: bool,
-}
-
-#[repr(C)]
-struct RawCore {
-    _private: [u8; 0],
-}
-
-extern "C" {
-    fn missingno_core_size() -> u64;
-    fn missingno_init(core: *mut RawCore, rom: *const u8) -> bool;
-    fn missingno_cartROM_size(rom: *const u8) -> u64;
-    fn missingno_cartRAM_size(rom: *const u8) -> u64;
-
-    fn mn_app_picture(core: *const RawCore, out: *mut u8);
-    fn mn_app_run(core: *mut RawCore, inputs: *const RawInputs, cycles: i32);
-    fn mn_app_cart_ram(core: *mut RawCore) -> *mut u8;
-    fn mn_app_cart_ram_capacity() -> u64;
-    fn mn_app_rom_capacity() -> u64;
-    fn mn_app_state_size() -> u64;
-    fn mn_app_state_save(core: *const RawCore, out: *mut u8);
-    fn mn_app_state_load(core: *mut RawCore, input: *const u8);
-}
-
 /// Bit order of the button byte the UI sends.
-fn inputs_from_bits(bits: u8) -> RawInputs {
-    let on = |bit: u8| bits & (1 << bit) != 0;
-    RawInputs {
+fn inputs_from_bits(bits: u8) -> Inputs {
+    let on = |bit: u8| u8::from(bits & (1 << bit) != 0);
+    Inputs {
         right: on(0),
         left: on(1),
         up: on(2),
@@ -90,14 +57,8 @@ pub fn read_header(rom: &[u8]) -> Result<Header, String> {
         return Err(format!("{name} cartridges are not supported yet."));
     }
 
-    // SAFETY: both functions only read the header, which is present.
-    let (rom_len, ram_len, capacity) = unsafe {
-        (
-            missingno_cartROM_size(rom.as_ptr()) as usize,
-            missingno_cartRAM_size(rom.as_ptr()) as usize,
-            mn_app_rom_capacity() as usize,
-        )
-    };
+    let (rom_len, ram_len) = shim::read_cart_sizes(rom);
+    let capacity = shim::ROM_CAPACITY;
     if rom_len == 0 {
         return Err("This ROM's header has an unknown size.".into());
     }
@@ -145,11 +106,12 @@ unsafe impl Send for Core {}
 
 impl Core {
     pub fn new(rom: &[u8]) -> Result<(Self, Header), String> {
+        assert!(shim::layout_matches(), "Rust core layout does not match MissingNo-core");
         let header = read_header(rom)?;
         // The core does not wrap bank numbers to the ROM size, so a game that
         // selects a bank it does not have reads past the 2 MB ROM array. The
         // extra zeroed space keeps those reads inside this allocation.
-        let size = (unsafe { missingno_core_size() } as usize).max(BANKED_SPAN);
+        let size = shim::core_size().max(BANKED_SPAN);
         let layout = Layout::from_size_align(size, 16).expect("valid layout");
 
         // SAFETY: the size is not zero; `read_header` checked that `rom` holds
@@ -162,9 +124,9 @@ impl Core {
             let core = Core {
                 raw,
                 layout,
-                ram_len: header.ram_len.min(mn_app_cart_ram_capacity() as usize),
+                ram_len: header.ram_len.min(shim::CART_RAM_CAPACITY),
             };
-            if !missingno_init(raw, rom.as_ptr()) {
+            if !shim::init(raw, rom) {
                 return Err("MissingNo could not start this ROM.".into());
             }
             Ok((core, header))
@@ -173,33 +135,34 @@ impl Core {
 
     pub fn run_frame(&mut self, buttons: u8) {
         let inputs = inputs_from_bits(buttons);
-        unsafe { mn_app_run(self.raw, &inputs, CYCLES_PER_FRAME) }
+        unsafe { shim::run(self.raw, &inputs, CYCLES_PER_FRAME) }
     }
 
     pub fn picture(&self) -> Vec<u8> {
         let mut out = vec![0; PICTURE_BYTES];
-        unsafe { mn_app_picture(self.raw, out.as_mut_ptr()) }
+        shim::picture(unsafe { &*self.raw }, &mut out);
         out
     }
 
     pub fn ram(&self) -> &[u8] {
-        unsafe { std::slice::from_raw_parts(mn_app_cart_ram(self.raw), self.ram_len) }
+        let ram = unsafe { &(*self.raw).mem.cart_mem };
+        &ram[..self.ram_len]
     }
 
     pub fn load_ram(&mut self, data: &[u8]) {
-        let ram =
-            unsafe { std::slice::from_raw_parts_mut(mn_app_cart_ram(self.raw), self.ram_len) };
+        let ram = unsafe { &mut (*self.raw).mem.cart_mem };
+        let ram = &mut ram[..self.ram_len];
         let len = data.len().min(ram.len());
         ram[..len].copy_from_slice(&data[..len]);
     }
 
     pub fn state_len() -> usize {
-        unsafe { mn_app_state_size() as usize }
+        shim::state_size()
     }
 
     pub fn save_state(&self) -> Vec<u8> {
         let mut out = vec![0; Self::state_len()];
-        unsafe { mn_app_state_save(self.raw, out.as_mut_ptr()) }
+        unsafe { shim::state_save(self.raw, &mut out) }
         out
     }
 
@@ -207,7 +170,7 @@ impl Core {
     /// the same core; `saves::unpack_state` checks that.
     pub fn load_state(&mut self, state: &[u8]) {
         assert_eq!(state.len(), Self::state_len());
-        unsafe { mn_app_state_load(self.raw, state.as_ptr()) }
+        unsafe { shim::state_load(self.raw, state) }
     }
 }
 
