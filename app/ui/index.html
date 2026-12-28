@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>MissingNo</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <main id="home">
+      <header>
+        <div id="logo" aria-hidden="true"></div>
+        <h1>MissingNo</h1>
+        <nav>
+          <button id="open-rom" class="primary">Open ROM</button>
+          <button id="home-settings">Settings</button>
+        </nav>
+      </header>
+      <p id="no-games">Open a .gb file, or drop one on this window. Games you play are listed here.</p>
+      <ul id="games"></ul>
+    </main>
+
+    <section id="play" hidden>
+      <canvas id="screen" width="160" height="144" aria-label="Game screen"></canvas>
+    </section>
+
+    <dialog id="menu" aria-labelledby="menu-title">
+      <h2 id="menu-title"></h2>
+      <div class="menu-actions">
+        <button id="resume" class="primary" autofocus>Resume</button>
+        <button id="reset">Reset</button>
+        <button id="fullscreen">Fullscreen</button>
+        <button id="menu-settings">Settings</button>
+        <button id="quit">Close game</button>
+      </div>
+      <h3>Save states</h3>
+      <ol id="slots"></ol>
+    </dialog>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Settings</h2>
+      <h3>Palette</h3>
+      <div id="palettes" role="radiogroup" aria-label="Palette"></div>
+      <h3>Screen and speed</h3>
+      <label class="row"><input type="checkbox" id="integer-scale" /> Keep pixels even (whole-number scaling)</label>
+      <label class="row"><input type="checkbox" id="pause-on-blur" /> Pause when the window loses focus</label>
+      <label class="row">
+        Fast-forward speed
+        <select id="fast-speed">
+          <option value="2">2x</option>
+          <option value="4">4x</option>
+          <option value="8">8x</option>
+        </select>
+      </label>
+      <h3>Keys</h3>
+      <div id="keys"></div>
+      <p class="hint">Click a key, then press the new one. Controllers work without setup.</p>
+      <footer>
+        <button id="open-saves">Open saves folder</button>
+        <button id="reset-keys">Reset keys</button>
+        <button id="settings-done" class="primary">Done</button>
+      </footer>
+    </dialog>
+
+    <div id="toast" role="status" popover="manual"></div>
+  </body>
+</html>

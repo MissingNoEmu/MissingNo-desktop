@@ -3,3 +3,6 @@ ROMS
 *.gb
 *.pdf
 compile_commands.json
+
+app/target
+app/gen

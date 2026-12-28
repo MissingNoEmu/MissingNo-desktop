@@ -21,7 +21,7 @@ CMAKE_FLAGS := \
     -G $(CMAKE_GEN) \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
-.PHONY: all ppu run release clean
+.PHONY: all ppu run release clean app app-test app-release
 
 all:
 	cmake -S . -B $(BUILD_DIR) $(CMAKE_FLAGS) \
@@ -44,3 +44,12 @@ release:
 
 clean:
 	cmake --build $(BUILD_DIR) --target clean
+
+app:
+	cd app && cargo tauri dev
+
+app-test:
+	cd app && cargo test
+
+app-release:
+	cd app && cargo tauri build
