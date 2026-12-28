@@ -1,0 +1,180 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            platform: linux
+            arch: x86_64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            platform: macos
+            arch: aarch64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            platform: macos
+            arch: x86_64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows
+            arch: x86_64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Cache tauri-cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-tauri*
+          key: tauri-cli-${{ runner.os }}-${{ runner.arch }}-v2
+
+      - name: Install Tauri system dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            build-essential \
+            pkg-config \
+            libssl-dev \
+            libxdo-dev
+
+      - name: Install Tauri CLI
+        shell: bash
+        run: |
+          if ! command -v cargo-tauri >/dev/null 2>&1; then
+            cargo install tauri-cli --version "^2" --locked
+          fi
+
+      - name: Set version from tag
+        shell: bash
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Build bundles
+        run: cargo tauri build --target ${{ matrix.target }}
+
+      - name: Collect Linux bundles
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          find "target/${{ matrix.target }}/release/bundle" -type f \
+            \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
+            -exec cp {} release-assets/ \;
+
+      - name: Package Linux archive
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          name="missingno-${VERSION}-linux-${{ matrix.arch }}"
+          stage="stage/${name}"
+          mkdir -p "$stage/lib/MissingNo-core" "$stage/ui"
+          cp "target/${{ matrix.target }}/release/missingno" "$stage/"
+          cp LICENSE README.md "$stage/"
+          cp lib/MissingNo-core/LICENSE "$stage/lib/MissingNo-core/"
+          cp ui/DepartureMono-LICENSE.txt "$stage/ui/"
+          mkdir -p release-assets
+          tar -czf "release-assets/${name}.tar.gz" -C stage "$name"
+
+      - name: Collect macOS bundles
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          find "target/${{ matrix.target }}/release/bundle" -type f -name '*.dmg' \
+            -exec cp {} release-assets/ \;
+
+      - name: Package macOS archive
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          name="missingno-${VERSION}-macos-${{ matrix.arch }}"
+          stage="stage/${name}"
+          app="target/${{ matrix.target }}/release/bundle/macos/MissingNo.app"
+          mkdir -p "$stage/lib/MissingNo-core" "$stage/ui"
+          ditto "$app" "$stage/MissingNo.app"
+          cp LICENSE README.md "$stage/"
+          cp lib/MissingNo-core/LICENSE "$stage/lib/MissingNo-core/"
+          cp ui/DepartureMono-LICENSE.txt "$stage/ui/"
+          mkdir -p release-assets
+          COPYFILE_DISABLE=1 tar -czf "release-assets/${name}.tar.gz" -C stage "$name"
+
+      - name: Collect Windows bundles
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-assets | Out-Null
+          Get-ChildItem "target/${{ matrix.target }}/release/bundle" -Recurse -File |
+            Where-Object { $_.Extension -in '.msi', '.exe' } |
+            ForEach-Object { Copy-Item $_.FullName -Destination release-assets }
+
+      - name: Package Windows archive
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $name = "missingno-$env:VERSION-windows-${{ matrix.arch }}"
+          $stage = "stage/$name"
+          New-Item -ItemType Directory -Force "$stage/lib/MissingNo-core", "$stage/ui" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/missingno.exe" "$stage/missingno.exe"
+          Copy-Item LICENSE, README.md -Destination $stage
+          Copy-Item "lib/MissingNo-core/LICENSE" "$stage/lib/MissingNo-core/LICENSE"
+          Copy-Item "ui/DepartureMono-LICENSE.txt" "$stage/ui/DepartureMono-LICENSE.txt"
+          Compress-Archive -Path $stage -DestinationPath "release-assets/$name.zip"
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets-${{ matrix.target }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          cd artifacts
+          sha256sum -- * > SHA256SUMS.txt
+
+      - name: Create draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "${{ github.ref_name }}" artifacts/* --draft --generate-notes --title "MissingNo ${{ github.ref_name }}"

@@ -2,6 +2,13 @@
 
 A [Tauri](https://tauri.app) desktop app for [MissingNo-core](https://github.com/MissingNoEmu/MissingNo-core), with a game list, saves, save states and settings.
 
+## Download
+
+Prebuilt packages are available on the [GitHub Releases](https://github.com/MissingNoEmu/MissingNo-desktop/releases) page. Releases bundle the app with MissingNo-core v0.2.
+
+- **Linux:** the app needs WebKitGTK 4.1 and GTK 3 at runtime; install them from your distribution's package manager.
+- **macOS and Windows:** release builds are unsigned. On macOS, Gatekeeper may block the app until you allow it in System Settings → Privacy & Security; on Windows, SmartScreen may warn about an unrecognized publisher.
+
 ## Getting the source
 
 Clone with
