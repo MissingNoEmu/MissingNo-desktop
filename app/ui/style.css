@@ -175,6 +175,8 @@ li:hover > .forget,
 }
 
 canvas {
+  /* Nearest-neighbour upscaling: hard pixel edges, no smoothing. */
+  image-rendering: crisp-edges;
   image-rendering: pixelated;
 }
 

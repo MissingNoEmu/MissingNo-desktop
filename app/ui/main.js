@@ -123,7 +123,7 @@ async function closeGame() {
   menu.close();
   $("play").hidden = true;
   $("home").hidden = false;
-  screen.getContext("2d").clearRect(0, 0, WIDTH, HEIGHT);
+  screen.getContext("2d").clearRect(0, 0, screen.width, screen.height);
   showHome();
 }
 
@@ -138,12 +138,16 @@ function updatePaused() {
 
 function fitScreen() {
   // Work in device pixels, so that whole-number scaling stays exact on
-  // displays set to 125 % or 150 %.
+  // displays set to 125 % or 150 %. The canvas backing store matches the
+  // displayed device-pixel size, so the browser never resamples it.
   const ratio = window.devicePixelRatio;
   let scale = Math.min((innerWidth * ratio) / WIDTH, (innerHeight * ratio) / HEIGHT);
   if (settings.integerScale) scale = Math.max(1, Math.floor(scale));
-  screen.style.width = `${(WIDTH * scale) / ratio}px`;
-  screen.style.height = `${(HEIGHT * scale) / ratio}px`;
+  screen.width = Math.max(1, Math.round(WIDTH * scale));
+  screen.height = Math.max(1, Math.round(HEIGHT * scale));
+  screen.style.width = `${screen.width / ratio}px`;
+  screen.style.height = `${screen.height / ratio}px`;
+  if (lastPicture) draw(screen, lastPicture);
 }
 
 async function saveSlot(slot) {

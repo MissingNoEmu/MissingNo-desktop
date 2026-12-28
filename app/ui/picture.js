@@ -5,6 +5,14 @@ export const HEIGHT = 144;
 
 const colors = new Uint32Array(4);
 
+// The native-resolution picture, before it is scaled up for the play screen.
+const source = document.createElement("canvas");
+source.width = WIDTH;
+source.height = HEIGHT;
+const sourceContext = source.getContext("2d");
+const image = sourceContext.createImageData(WIDTH, HEIGHT);
+const pixels = new Uint32Array(image.data.buffer);
+
 export function setColors(palette) {
   const bytes = new Uint8Array(colors.buffer);
   palette.forEach((hex, i) => {
@@ -14,13 +22,20 @@ export function setColors(palette) {
 }
 
 export function draw(canvas, packed) {
-  const context = canvas.getContext("2d");
-  const image = context.createImageData(WIDTH, HEIGHT);
-  const pixels = new Uint32Array(image.data.buffer);
   for (let i = 0; i < pixels.length; i++) {
     pixels[i] = colors[(packed[i >> 2] >> ((i & 3) * 2)) & 3];
   }
-  context.putImageData(image, 0, 0);
+  sourceContext.putImageData(image, 0, 0);
+
+  const context = canvas.getContext("2d");
+  context.imageSmoothingEnabled = false;
+  if (canvas.width === WIDTH && canvas.height === HEIGHT) {
+    context.putImageData(image, 0, 0);
+  } else {
+    // Scale here, in software, rather than letting the browser resample the
+    // canvas when it is composited. This is guaranteed nearest-neighbour.
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  }
 }
 
 export function newCanvas(packed) {
