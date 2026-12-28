@@ -98,6 +98,7 @@ async function openRom(path) {
     quickSlot = 1;
     fast = false;
     releaseAll();
+    settingsFromMenu = false;
     menu.close();
     settingsDialog.close();
     $("home").hidden = true;
@@ -270,13 +271,21 @@ function setKey(action, code) {
   showKeys();
 }
 
+let settingsFromMenu = false;
+
 function openSettings() {
+  if (settingsDialog.open) return;
+  settingsFromMenu = menu.open;
+  // WebKit does not stack modal dialogs: the older one would sit above and
+  // swallow every click in Settings.
+  menu.close();
   showPalettes();
   showKeys();
   $("integer-scale").checked = settings.integerScale;
   $("pause-on-blur").checked = settings.pauseOnBlur;
   $("fast-speed").value = settings.fastSpeed;
   settingsDialog.showModal();
+  updatePaused();
 }
 
 // Buttons
@@ -417,9 +426,11 @@ $("fast-speed").onchange = (event) => {
 menu.addEventListener("close", updatePaused);
 settingsDialog.addEventListener("close", () => {
   listening = null;
-  // Slot pictures were drawn in the old palette.
-  if (menu.open) showSlots();
+  const reopenMenu = settingsFromMenu && game;
+  settingsFromMenu = false;
   updatePaused();
+  // Returning to the game reopens the menu, with slots drawn in the new palette.
+  if (reopenMenu) openMenu();
 });
 
 addEventListener("resize", fitScreen);
