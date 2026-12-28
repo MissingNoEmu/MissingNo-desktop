@@ -274,8 +274,10 @@ impl Player {
         check_slot(slot)?;
         self.with_session(|session, store| {
             let state = store.state(&session.id, slot)?;
-            session.core.load_state(&state);
-            Ok(())
+            session
+                .core
+                .load_state(&state)
+                .map_err(|e| format!("Could not load slot {slot}: {e}"))
         })
     }
 

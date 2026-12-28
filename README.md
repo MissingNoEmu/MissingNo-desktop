@@ -48,7 +48,7 @@ Open a ROM with the button, by dropping it on the window, or from the command li
 - **Save states** only load in a build with the same core state layout. Use the game's own save for anything you want to keep.
 - **Not there yet**, because MissingNo-core does not have it: sound, Game Boy Color, ROMs over 2 MB, and a running clock in MBC3 games.
 
-`src/shim.rs` mirrors the core's internal structs for the palette, cartridge RAM and save states. If a core update changes those structs, that is the file to fix.
+`src/shim.rs` is the only file that calls into MissingNo-core, using the public API in `lib/MissingNo-core/include/MissingNo/MissingNo.h`. If the core's public API changes, that is the file to update.
 
 ## Controls
 

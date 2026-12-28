@@ -2,7 +2,7 @@
 
 use std::alloc::{alloc_zeroed, dealloc, handle_alloc_error, Layout};
 
-use crate::shim::{self, Inputs, RawCore};
+use crate::shim::{self, Inputs, MissingNoCore};
 
 pub const PICTURE_BYTES: usize = shim::PICTURE_BYTES;
 
@@ -15,10 +15,10 @@ const BANKED_SPAN: usize = 512 * 0x4000;
 
 /// Bit order of the button byte the UI sends.
 fn inputs_from_bits(bits: u8) -> Inputs {
-    let on = |bit: u8| u8::from(bits & (1 << bit) != 0);
+    let on = |bit: u8| bits & (1 << bit) != 0;
     Inputs {
-        right: on(0),
         left: on(1),
+        right: on(0),
         up: on(2),
         down: on(3),
         a: on(4),
@@ -96,7 +96,7 @@ pub fn read_header(rom: &[u8]) -> Result<Header, String> {
 }
 
 pub struct Core {
-    raw: *mut RawCore,
+    raw: *mut MissingNoCore,
     layout: Layout,
     ram_len: usize,
 }
@@ -106,7 +106,6 @@ unsafe impl Send for Core {}
 
 impl Core {
     pub fn new(rom: &[u8]) -> Result<(Self, Header), String> {
-        assert!(shim::layout_matches(), "Rust core layout does not match MissingNo-core");
         let header = read_header(rom)?;
         // The core does not wrap bank numbers to the ROM size, so a game that
         // selects a bank it does not have reads past the 2 MB ROM array. The
@@ -117,7 +116,7 @@ impl Core {
         // SAFETY: the size is not zero; `read_header` checked that `rom` holds
         // as many bytes as `missingno_init` copies.
         unsafe {
-            let raw = alloc_zeroed(layout) as *mut RawCore;
+            let raw = alloc_zeroed(layout) as *mut MissingNoCore;
             if raw.is_null() {
                 handle_alloc_error(layout);
             }
@@ -140,18 +139,16 @@ impl Core {
 
     pub fn picture(&self) -> Vec<u8> {
         let mut out = vec![0; PICTURE_BYTES];
-        shim::picture(unsafe { &*self.raw }, &mut out);
+        unsafe { shim::picture(self.raw, &mut out) }
         out
     }
 
     pub fn ram(&self) -> &[u8] {
-        let ram = unsafe { &(*self.raw).mem.cart_mem };
-        &ram[..self.ram_len]
+        unsafe { std::slice::from_raw_parts(shim::cart_ram(self.raw), self.ram_len) }
     }
 
     pub fn load_ram(&mut self, data: &[u8]) {
-        let ram = unsafe { &mut (*self.raw).mem.cart_mem };
-        let ram = &mut ram[..self.ram_len];
+        let ram = unsafe { std::slice::from_raw_parts_mut(shim::cart_ram(self.raw), self.ram_len) };
         let len = data.len().min(ram.len());
         ram[..len].copy_from_slice(&data[..len]);
     }
@@ -166,11 +163,14 @@ impl Core {
         out
     }
 
-    /// `state` must be the unmodified output of `save_state` from a build with
-    /// the same core; `saves::unpack_state` checks that.
-    pub fn load_state(&mut self, state: &[u8]) {
-        assert_eq!(state.len(), Self::state_len());
-        unsafe { shim::state_load(self.raw, state) }
+    /// `state` must be the output of `save_state` for the same ROM and a build
+    /// with the same core; `saves::unpack_state` checks the rest.
+    pub fn load_state(&mut self, state: &[u8]) -> Result<(), String> {
+        if unsafe { shim::state_load(self.raw, state) } {
+            Ok(())
+        } else {
+            Err("This save state is damaged or belongs to another game.".into())
+        }
     }
 }
 
@@ -237,9 +237,24 @@ pub mod tests {
         let state = core.save_state();
         core.run_frame(0);
         assert_ne!(core.ram()[0], 0xEE);
-        core.load_state(&state);
+        core.load_state(&state).unwrap();
         assert_eq!(core.ram()[0], 0xEE);
         assert_eq!(core.save_state(), state);
+    }
+
+    #[test]
+    fn states_from_another_rom_are_refused() {
+        let (mut core, _) = Core::new(&test_rom()).unwrap();
+        core.run_frame(0);
+        let before = core.save_state();
+
+        let mut other_rom = test_rom();
+        other_rom[0x134] = b'X';
+        let (other, _) = Core::new(&other_rom).unwrap();
+        let other_state = other.save_state();
+
+        assert!(core.load_state(&other_state).is_err());
+        assert_eq!(core.save_state(), before);
     }
 
     #[test]
