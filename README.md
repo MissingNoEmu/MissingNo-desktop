@@ -4,10 +4,11 @@ A [Tauri](https://tauri.app) desktop app for [MissingNo-core](https://github.com
 
 ## Download
 
-Prebuilt packages are available on the [GitHub Releases](https://github.com/MissingNoEmu/MissingNo-desktop/releases) page. Releases bundle the app with MissingNo-core v0.2.
+Prebuilt packages are available on the [GitHub Releases](https://github.com/MissingNoEmu/MissingNo-desktop/releases) page. Releases bundle the app with the MissingNo-core commit in `lib/MissingNo-core`.
 
 - **Linux:** the app needs WebKitGTK 4.1 and GTK 3 at runtime; install them from your distribution's package manager.
-- **macOS and Windows:** release builds are unsigned. On macOS, Gatekeeper may block the app until you allow it in System Settings → Privacy & Security; on Windows, SmartScreen may warn about an unrecognized publisher.
+- **Windows:** release builds are unsigned, so SmartScreen may warn about an unrecognized publisher.
+- **macOS:** releases have no macOS build for now, but you can build the app from source.
 
 ## Getting the source
 

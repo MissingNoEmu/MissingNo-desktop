@@ -1,6 +1,6 @@
 [package]
 name = "missingno-app"
-version = "0.1.0"
+version = "0.2.0"
 description = "Desktop app for the MissingNo Game Boy emulator"
 license = "MIT"
 edition = "2021"

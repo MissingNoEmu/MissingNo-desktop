@@ -1887,7 +1887,7 @@ dependencies = [
 
 [[package]]
 name = "missingno-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cc",
  "crc32fast",
