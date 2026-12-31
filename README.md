@@ -49,10 +49,25 @@ make release         # build the installers, in target/release/bundle
 
 Without Make, run `cargo tauri dev`, `cargo test` or `cargo tauri build` from the repository root.
 
+### In the browser
+
+`web/` turns the same UI into a web page, with MissingNo-core as WebAssembly. It needs Node.js and a compiler for wasm32: clang with `wasm-ld`, or [Zig](https://ziglang.org).
+
+```
+node web/build.mjs                    # writes target/web; for Zig, set WASM_CC="zig cc"
+node web/serve.mjs                    # http://127.0.0.1:8140/
+```
+
+`target/web` is a static site, so any web server can host it. Games, saves and save states stay in the browser that opened them. Settings has a button that downloads the save of the running game.
+
+## Using it
+
 Open a ROM with the button, by dropping it on the window, or from the command line (`missingno path/to/rom.gb`).
 
 - **Battery saves** are written about two seconds after the game changes them, and when you close the game. They are named after the ROM's CRC-32, so moving or renaming a ROM keeps its save. Settings has a button that opens the folder.
 - **Save states** only load in a build with the same core state layout. Use the game's own save for anything you want to keep.
+- **Settings** open beside or below a running game, so you see each change on it. The game is paused, and its last two seconds are replayed.
+- **Picture settings:** an effect (Game Boy LCD, CRT TV, Glow or Smooth edges), LCD ghosting, colour, contrast, warmth, hue, and a light. The light is a backlight or a torch. The torch follows the mouse, and the wheel changes the size of its spot. The effects are WebGL shaders in `ui/effects.js`; add an entry to `EFFECTS` there to make a new one.
 - **Not there yet**, because MissingNo-core does not have it: sound, Game Boy Color, ROMs over 2 MB, and a running clock in MBC3 games.
 
 `src/shim.rs` is the only file that calls into MissingNo-core, using the public API in `lib/MissingNo-core/include/MissingNo/MissingNo.h`. If the core's public API changes, that is the file to update.
@@ -70,6 +85,8 @@ Open a ROM with the button, by dropping it on the window, or from the command li
 | Fast-forward | Tab (hold)    |
 | Quick save / quick load | F5 / F8 |
 | Fullscreen   | F11           |
+| Freeze the torch | F, left click, or press the right stick |
+| Move the torch | Mouse, I / J / K / L, or the right stick |
 
 All keys except Escape can be changed in Settings, and controllers with a standard layout work too.
 

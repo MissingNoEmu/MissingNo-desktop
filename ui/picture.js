@@ -21,10 +21,19 @@ export function setColors(palette) {
   });
 }
 
-export function draw(canvas, packed) {
+/** The lightest colour of the palette, as red, green and blue bytes. */
+export const lightest = () => new Uint8Array(colors.buffer, 0, 3);
+
+/** The picture as RGBA bytes. The next call reuses the same memory. */
+export function toRgba(packed) {
   for (let i = 0; i < pixels.length; i++) {
     pixels[i] = colors[(packed[i >> 2] >> ((i & 3) * 2)) & 3];
   }
+  return image.data;
+}
+
+export function draw(canvas, packed) {
+  toRgba(packed);
   sourceContext.putImageData(image, 0, 0);
 
   const context = canvas.getContext("2d");

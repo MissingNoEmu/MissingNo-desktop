@@ -21,9 +21,15 @@
   display: none !important;
 }
 
+/* The app never scrolls as a whole. Only the game list, the slots and the inside of a
+   Settings tab do, and they do not bounce or pass the scroll on. `clip` also stops
+   scrolling by a drag, the keyboard or focus, which `hidden` allows. */
 html,
 body {
   height: 100%;
+  overflow: hidden;
+  overflow: clip;
+  overscroll-behavior: none;
 }
 
 body {
@@ -77,11 +83,39 @@ button.primary:hover {
   outline-offset: 2px;
 }
 
+/* Square and in the palette's colours, like everything else. Firefox has only the
+   two colours. */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: var(--s3);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--s2);
+  border: 3px solid var(--s3);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--s1);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--s2) var(--s3);
+  }
+}
+
 /* Home */
 
 #home {
   height: 100%;
   overflow-y: auto;
+  overscroll-behavior: none;
   padding: 32px;
 }
 
@@ -187,6 +221,7 @@ canvas {
   display: grid;
   place-items: center;
   overflow: hidden;
+  overflow: clip;
 }
 
 #play.playing {
@@ -200,6 +235,7 @@ dialog {
   width: min(680px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   overflow-y: auto;
+  overscroll-behavior: none;
   padding: 24px;
   color: var(--s0);
   background: var(--s3);
@@ -266,10 +302,91 @@ button:disabled {
   border-color: var(--s2);
 }
 
+#unsaved {
+  width: min(480px, calc(100vw - 32px));
+}
+
+/* Settings: the title, the tabs and Done stay in place while a tab scrolls. */
+
+#settings[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(600px, calc(100vh - 32px));
+  overflow: hidden;
+  overflow: clip;
+}
+
+#tabs {
+  display: flex;
+  margin: 16px 0 12px;
+  border-bottom: 2px solid var(--s2);
+}
+
+#tabs button {
+  flex: 1;
+  padding: 6px 4px;
+  color: var(--s1);
+  border-color: transparent;
+}
+
+#tabs button:hover {
+  color: var(--s0);
+}
+
+#tabs button[aria-selected="true"] {
+  color: var(--s3);
+  background: var(--s0);
+}
+
+#settings [role="tabpanel"] {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  /* Room for the focus outline, which would be cut off at the edge. */
+  padding: 4px;
+}
+
+#settings footer {
+  margin-top: 16px;
+}
+
 #palettes {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+}
+
+#custom {
+  margin-top: 8px;
+}
+
+input[type="color"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  height: 34px;
+  padding: 0;
+  background: none;
+  border: 2px solid var(--s2);
+}
+
+input[type="color"]:hover {
+  border-color: var(--s0);
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+
+input[type="color"]::-moz-color-swatch {
+  border: 0;
+  border-radius: 0;
 }
 
 #palettes button {
@@ -305,6 +422,62 @@ input[type="checkbox"]:checked {
   box-shadow: inset 0 0 0 2px var(--s3);
 }
 
+.look .label {
+  width: 12em;
+}
+
+.look select,
+.look input {
+  min-width: 0;
+}
+
+.look .label,
+.look .value {
+  flex: none;
+}
+
+.look .value:empty {
+  display: none;
+}
+
+.look select {
+  flex: 1;
+  max-width: 260px;
+}
+
+.look .value {
+  width: 3em;
+  text-align: right;
+}
+
+button.after {
+  margin-top: 16px;
+}
+
+input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  max-width: 260px;
+  height: 20px;
+  background: linear-gradient(var(--s2), var(--s2)) center / 100% 4px no-repeat;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 20px;
+  background: var(--s0);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--s0);
+}
+
 #keys {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -317,7 +490,136 @@ input[type="checkbox"]:checked {
 }
 
 #keys button {
-  min-width: 130px;
+  flex: none;
+  width: 150px;
+  padding-inline: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* While a game is open, Settings stands beside or below it, and nothing covers or
+   dims the picture. main.js sets data-dock and --panel. */
+
+[data-dock="side"] #play {
+  padding-right: var(--panel);
+}
+
+[data-dock="bottom"] #play {
+  padding-bottom: var(--panel);
+}
+
+[data-dock] #settings {
+  position: fixed;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+}
+
+[data-dock="side"] #settings {
+  inset: 0 0 0 auto;
+  width: var(--panel);
+  height: 100%;
+  border-width: 0 0 0 2px;
+}
+
+[data-dock="bottom"] #settings {
+  inset: auto 0 0;
+  width: 100%;
+  height: var(--panel);
+  padding: 8px 16px;
+  border-width: 2px 0 0;
+}
+
+[data-dock="bottom"] #settings-title {
+  display: none;
+}
+
+[data-dock="bottom"] #tabs {
+  margin: 0 0 8px;
+}
+
+[data-dock="bottom"] #settings footer {
+  margin-top: 8px;
+}
+
+@media (min-width: 760px) {
+  /* Low and wide: two columns, and Done beside the tabs. */
+  [data-dock="bottom"] .look {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+
+  [data-dock="bottom"] .look .label {
+    width: 172px;
+  }
+
+  [data-dock="bottom"] #palettes {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  [data-dock="bottom"] #tabs {
+    margin-right: 84px;
+  }
+
+  [data-dock="bottom"] #settings footer {
+    position: absolute;
+    top: 8px;
+    right: 16px;
+    margin: 0;
+  }
+
+  /* Close enough together that a tab with sliders needs no scrolling. */
+  [data-dock="bottom"] .look .row {
+    height: 30px;
+    padding: 0;
+  }
+
+  [data-dock="bottom"] .look select,
+  [data-dock="bottom"] button.after {
+    padding-block: 1px;
+  }
+
+  [data-dock="bottom"] button.after {
+    margin-top: 6px;
+  }
+}
+
+/* The question takes the place of Settings, so the game stays in view. */
+[data-dock="side"] #unsaved {
+  margin-right: 0;
+  width: var(--panel);
+}
+
+[data-dock="bottom"] #unsaved {
+  margin-bottom: 16px;
+}
+
+[data-dock] dialog::backdrop {
+  background: none;
+}
+
+[data-dock="side"] .look .label {
+  width: 172px;
+}
+
+[data-dock="side"] #keys {
+  grid-template-columns: 1fr;
+}
+
+[data-dock="side"] #palettes {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 660px) {
+  #keys {
+    grid-template-columns: 1fr;
+  }
+
+  #palettes {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 #keys button.listening {

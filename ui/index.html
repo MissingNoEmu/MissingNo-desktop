@@ -22,6 +22,7 @@
 
     <section id="play" hidden>
       <canvas id="screen" width="160" height="144" aria-label="Game screen"></canvas>
+      <canvas id="effect-screen" width="160" height="144" aria-label="Game screen" hidden></canvas>
     </section>
 
     <dialog id="menu" aria-labelledby="menu-title">
@@ -39,26 +40,61 @@
 
     <dialog id="settings" aria-labelledby="settings-title">
       <h2 id="settings-title">Settings</h2>
-      <h3>Palette</h3>
-      <div id="palettes" role="radiogroup" aria-label="Palette"></div>
-      <h3>Screen and speed</h3>
-      <label class="row"><input type="checkbox" id="integer-scale" /> Keep pixels even (whole-number scaling)</label>
-      <label class="row"><input type="checkbox" id="pause-on-blur" /> Pause when the window loses focus</label>
-      <label class="row">
-        Fast-forward speed
-        <select id="fast-speed">
-          <option value="2">2x</option>
-          <option value="4">4x</option>
-          <option value="8">8x</option>
-        </select>
-      </label>
-      <h3>Keys</h3>
-      <div id="keys"></div>
-      <p class="hint">Click a key, then press the new one. Controllers work without setup.</p>
+      <div id="tabs" role="tablist" aria-labelledby="settings-title">
+        <button role="tab" id="tab-colours" aria-controls="panel-colours">Colours</button>
+        <button role="tab" id="tab-picture" aria-controls="panel-picture">Picture</button>
+        <button role="tab" id="tab-light" aria-controls="panel-light">Light</button>
+        <button role="tab" id="tab-keys" aria-controls="panel-keys">Keys</button>
+        <button role="tab" id="tab-general" aria-controls="panel-general">General</button>
+      </div>
+
+      <section role="tabpanel" id="panel-colours" aria-labelledby="tab-colours">
+        <div id="palettes" role="radiogroup" aria-label="Palette"></div>
+        <div id="custom" class="row"></div>
+        <label class="row"><input type="checkbox" id="black" /> Pure black background</label>
+      </section>
+
+      <section role="tabpanel" id="panel-picture" aria-labelledby="tab-picture">
+        <div id="look-picture" class="look"></div>
+        <button id="reset-picture" class="after">Reset picture</button>
+      </section>
+
+      <section role="tabpanel" id="panel-light" aria-labelledby="tab-light">
+        <div id="look-light" class="look"></div>
+        <button id="reset-light" class="after">Reset light</button>
+      </section>
+
+      <section role="tabpanel" id="panel-keys" aria-labelledby="tab-keys">
+        <div id="keys"></div>
+        <p class="hint">Click a key, then press the new one. Controllers work without setup.</p>
+        <button id="reset-keys" class="after">Reset keys</button>
+      </section>
+
+      <section role="tabpanel" id="panel-general" aria-labelledby="tab-general">
+        <label class="row"><input type="checkbox" id="integer-scale" /> Keep pixels even (whole-number scaling)</label>
+        <label class="row"><input type="checkbox" id="pause-on-blur" /> Pause when the window loses focus</label>
+        <label class="row">
+          Fast-forward speed
+          <select id="fast-speed">
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+            <option value="8">8x</option>
+          </select>
+        </label>
+        <button id="open-saves" class="after">Open saves folder</button>
+      </section>
+
       <footer>
-        <button id="open-saves">Open saves folder</button>
-        <button id="reset-keys">Reset keys</button>
         <button id="settings-done" class="primary">Done</button>
+      </footer>
+    </dialog>
+
+    <dialog id="unsaved" aria-labelledby="unsaved-title">
+      <h2 id="unsaved-title">Save your changes?</h2>
+      <footer>
+        <button id="back-to-settings">Back to settings</button>
+        <button id="discard-settings">Discard</button>
+        <button id="keep-settings" class="primary" autofocus>Save</button>
       </footer>
     </dialog>
 
